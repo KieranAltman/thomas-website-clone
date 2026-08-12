@@ -5,9 +5,10 @@ const files = [
   "styles.css",
   "src/app.js",
   "src/avatar-field.js",
+  "src/pixel-color.js",
   "public/avatar.avif",
   "public/favicon.ico",
-  "public/20260225-175219.jpg"
+  "public/avatar-linus.png"
 ];
 
 for (const file of files) readFileSync(file);

@@ -1,4 +1,6 @@
-const BACKGROUND = "#080c18";
+import { classifyPixel, coreAlphaForTier, matchesOpaqueBackground } from "./pixel-color.js";
+
+const BACKGROUND = "#fafafa";
 const ACCENT = { r: 176, g: 168, b: 224 };
 
 const canvas = document.querySelector("canvas");
@@ -194,11 +196,10 @@ function render(timestamp) {
       context.fillStyle = color;
       lastColor = color;
     }
+    context.globalAlpha = coreAlphaForTier(particle.tier);
     if (particle.tier === 2) {
-      context.globalAlpha = 0.92;
       context.fillRect(particle.x - 1.5, particle.y - 1.5, 3, 3);
     } else {
-      context.globalAlpha = particle.tier === 1 ? 0.7 : particle.tier === 0 ? 0.6 : 0.45;
       context.fillRect(particle.x - 1, particle.y - 1, 2, 2);
     }
   }
@@ -247,8 +248,8 @@ function render(timestamp) {
   }
 
   const vignette = context.createRadialGradient(width / 2, height / 2, 0.3 * width, width / 2, height / 2, 0.85 * width);
-  vignette.addColorStop(0, "rgba(8, 12, 24, 0)");
-  vignette.addColorStop(1, "rgba(8, 12, 24, 0.3)");
+  vignette.addColorStop(0, "rgba(250, 250, 250, 0)");
+  vignette.addColorStop(1, "rgba(250, 250, 250, 0.3)");
   context.fillStyle = vignette;
   context.fillRect(0, 0, width, height);
 
@@ -257,7 +258,7 @@ function render(timestamp) {
 
 const avatar = new Image();
 avatar.crossOrigin = "anonymous";
-avatar.src = "./public/20260225-175219.jpg";
+avatar.src = "./public/avatar-linus.png";
 avatar.onload = () => {
   if (disposed) return;
   const sampleCanvas = document.createElement("canvas");
@@ -269,9 +270,7 @@ avatar.onload = () => {
   sampleContext.drawImage(avatar, 0, 0, sampleWidth, 220);
   const pixels = sampleContext.getImageData(0, 0, sampleWidth, 220).data;
   imageAspect = sampleWidth / 220;
-  const backgroundR = pixels[0];
-  const backgroundG = pixels[1];
-  const backgroundB = pixels[2];
+  const background = { r: pixels[0], g: pixels[1], b: pixels[2], a: pixels[3] };
   const step = width < 768 ? 3 : 2;
 
   for (let y = 0; y < 220; y += step) {
@@ -282,27 +281,10 @@ avatar.onload = () => {
       let b = pixels[index + 2];
       if (pixels[index + 3] < 80) continue;
 
-      const isBackground = Math.abs(r - backgroundR) + Math.abs(g - backgroundG) + Math.abs(b - backgroundB) < 90;
-      const brightness = (r + g + b) / 3;
-      let tier;
-      if (isBackground) {
-        r = Math.min(255, Math.round(1.15 * r));
-        g = Math.min(255, Math.round(1.15 * g));
-        b = Math.min(255, Math.round(1.15 * b));
-        tier = 3;
-      } else if (brightness < 60) {
-        r = Math.max(r, 78);
-        g = Math.max(g, 84);
-        b = Math.max(b, 108);
-        tier = 0;
-      } else if (brightness > 170) {
-        tier = 2;
-      } else {
-        r = Math.min(255, Math.round(1.5 * r));
-        g = Math.min(255, Math.round(1.5 * g));
-        b = Math.min(255, Math.round(1.5 * b));
-        tier = 1;
-      }
+      const isBackground = matchesOpaqueBackground(r, g, b, background);
+      const classified = classifyPixel(r, g, b, isBackground);
+      ({ r, g, b } = classified);
+      const { tier } = classified;
 
       const angle = Math.random() * Math.PI * 2;
       const speed = Math.random() * 12 + 4;
